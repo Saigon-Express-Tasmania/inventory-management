@@ -81,12 +81,19 @@ the gotchas section in `supabase/docs/README.md`).
 
 ## Status
 
-Root config, the full 27-migration schema + seed data, both Edge Functions,
-`packages/shared`, and scaffolding (config + client wiring only, no real
-pages/screens yet) for both apps exist. Migrations have been type/logic
--reviewed and the Edge Functions typecheck under Deno, but have **not**
-been executed end-to-end against a running Postgres instance in this
-environment (Docker Desktop wasn't running) — run `npm run db:reset`
-yourself and watch for errors on first use. Page/screen implementation for
-both apps (auth, warehouse context, all CRUD/transaction/email-parsing UI)
-is not yet built.
+Root config, the full 28-migration schema + seed data, three Edge Functions
+(`parse-email`, `inbound-email-webhook` stub, `r2-presign-avatar`), and
+`packages/shared` exist. Both apps now have a working auth flow
+(config-driven sign-in via `packages/shared/src/config/auth.config.ts`), a
+dashboard shell with an avatar menu, and profile management with
+Cloudflare R2 avatar upload (presigned-URL pattern — see
+`supabase/docs/README.md`'s `r2-presign-avatar` section for why direct
+client-side R2 credentials were deliberately avoided). Migrations have
+been type/logic-reviewed and all Edge Functions typecheck under Deno
+(including the new AWS SDK v3 usage), and both apps typecheck/build clean,
+but nothing has been executed end-to-end against a running Postgres
+instance in this environment (Docker Desktop wasn't running) — run
+`npm run db:reset` yourself and watch for errors on first use, and a real
+R2 bucket/credentials are needed before avatar upload will work (see
+`.env.example`). Warehouse/branch/item/transaction/email-parsing CRUD UI
+for both apps is not yet built.

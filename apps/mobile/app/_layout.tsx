@@ -1,19 +1,41 @@
-import { Stack } from "expo-router";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Slot } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider, useAuth } from "../src/context/AuthContext";
 
-// Screen tree to build out per the project plan's "Mobile App" section:
-//   (auth)/login
-//   (app)/index                 warehouse list / switcher
-//   (app)/warehouse/[id]        stock levels + recent transactions
-//   (app)/dispatch/new          create output transaction
-//   (app)/transactions/[id]     read-only detail
-//
-// Kept as a single root Stack with one placeholder route for now so this
-// scaffold boots and proves the Supabase client wiring works.
+// Root layout: wraps the whole app in AuthProvider, then shows a splash
+// view while the initial `getSession()` call is in flight. Once that
+// resolves, <Slot/> hands control to whichever route group applies --
+// (auth)/_layout.tsx and (app)/_layout.tsx each re-check auth state and
+// redirect as needed (see those files).
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <Stack />
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }
+
+function RootNavigator() {
+  const { loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={styles.splash}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  return <Slot />;
+}
+
+const styles = StyleSheet.create({
+  splash: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

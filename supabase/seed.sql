@@ -69,22 +69,34 @@ insert into public.items (id, sku, name, unit, category, reorder_point, reorder_
 on conflict (id) do nothing;
 
 -- Sample transactions so stock_levels, the transactions list, and the
--- audit/detail views all have something to render immediately.
+-- audit/detail views all have something to render immediately. Both
+-- transaction headers are inserted before ANY transaction_lines row, and
+-- every line -- input and output alike -- is a single multi-row INSERT
+-- (input rows listed first) rather than separate statements per
+-- transaction. private.apply_stock_delta() (an AFTER trigger on
+-- transaction_lines) looks up each line's parent transaction by id, so it
+-- must already exist; and per-row trigger firing order within one VALUES
+-- list is guaranteed, whereas relying on relative order across two
+-- separate INSERT statements is not guaranteed by every SQL client (some
+-- statement runners, including tools that split/parallelize a pasted
+-- multi-statement script, do not preserve textual order) -- collapsing to
+-- one statement removes that risk entirely.
 insert into public.transactions (id, type, warehouse_id, supplier_name, occurred_at, created_by) values
   ('d4444444-0000-0000-0000-000000000001', 'input', 'a1111111-0000-0000-0000-000000000001', 'Fresh Farms Produce Co.', now() - interval '2 days', '11111111-1111-1111-1111-111111111111')
 on conflict (id) do nothing;
-
-insert into public.transaction_lines (transaction_id, item_id, quantity, unit) values
-  ('d4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000001', 50, 'kg'),
-  ('d4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000004', 20, 'box'),
-  ('d4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000009', 100, 'L')
-on conflict do nothing;
 
 insert into public.transactions (id, type, warehouse_id, branch_id, occurred_at, created_by) values
   ('d4444444-0000-0000-0000-000000000002', 'output', 'a1111111-0000-0000-0000-000000000001', 'b2222222-0000-0000-0000-000000000001', now() - interval '1 day', '22222222-2222-2222-2222-222222222222')
 on conflict (id) do nothing;
 
-insert into public.transaction_lines (transaction_id, item_id, quantity, unit) values
-  ('d4444444-0000-0000-0000-000000000002', 'c3333333-0000-0000-0000-000000000001', 15, 'kg'),
-  ('d4444444-0000-0000-0000-000000000002', 'c3333333-0000-0000-0000-000000000004', 5, 'box')
-on conflict do nothing;
+-- Explicit ids (unlike a bare gen_random_uuid() default) so "on conflict
+-- (id) do nothing" can actually dedupe on re-run -- without them, running
+-- this file a second time against an already-seeded DB inserts a second
+-- copy of every line, silently re-applying stock deltas.
+insert into public.transaction_lines (id, transaction_id, item_id, quantity, unit) values
+  ('e5555555-0000-0000-0000-000000000001', 'd4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000001', 50, 'kg'),
+  ('e5555555-0000-0000-0000-000000000002', 'd4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000004', 20, 'box'),
+  ('e5555555-0000-0000-0000-000000000003', 'd4444444-0000-0000-0000-000000000001', 'c3333333-0000-0000-0000-000000000009', 100, 'L'),
+  ('e5555555-0000-0000-0000-000000000004', 'd4444444-0000-0000-0000-000000000002', 'c3333333-0000-0000-0000-000000000001', 15, 'kg'),
+  ('e5555555-0000-0000-0000-000000000005', 'd4444444-0000-0000-0000-000000000002', 'c3333333-0000-0000-0000-000000000004', 5, 'box')
+on conflict (id) do nothing;

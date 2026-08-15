@@ -18,7 +18,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:diff": "supabase db diff",
-    "functions:serve": "supabase functions serve",
+    "functions:serve": "supabase functions serve --env-file .env",
     "types:generate": "supabase gen types typescript --local > packages/shared/src/database.types.ts"
   }
 }

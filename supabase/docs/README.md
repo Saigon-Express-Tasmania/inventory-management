@@ -1,7 +1,8 @@
 # Supabase — Database, Auth & Edge Functions
 
-Backend for the warehouse inventory MVP: Postgres schema + RLS, and two Deno
-Edge Functions for email-based order parsing.
+Backend for the warehouse inventory MVP: Postgres schema + RLS, an
+email-parsing pipeline (two Deno Edge Functions), and a third Edge Function
+that presigns Cloudflare R2 avatar uploads.
 
 ## Setup
 
@@ -34,7 +35,7 @@ it's genuine per-warehouse membership checked by
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `profiles` | Mirrors `auth.users` | Populated only by `private.handle_new_user()` trigger on `auth.users` insert — never client-inserted. `role` (`admin`/`staff`) is immutable to the owning user (enforced by a trigger) so a staff account can't self-promote. |
+| `profiles` | Mirrors `auth.users` | Populated only by `private.handle_new_user()` trigger on `auth.users` insert — never client-inserted. `role` (`admin`/`staff`) is immutable to the owning user (enforced by a trigger) so a staff account can't self-promote. `phone`/`avatar_url` (migration `090028`) are self-service — a user can update their own via the existing `profiles_update_own_or_admin` policy, no RLS change needed. |
 | `warehouses` | Independent stock-holding sites | Global table, admin-mutate / staff-read. |
 | `branches` | Restaurant locations that receive dispatches | Global table, admin-mutate / staff-read. |
 | `user_warehouse_access` | `(user_id, warehouse_id)` grants | The actual RLS scoping mechanism. Immutable rows — revoke = delete the row. |
@@ -79,17 +80,34 @@ Used for:
 `private.apply_stock_delta()` is an `after insert or delete or update of
 quantity, item_id, transaction_id` trigger on `transaction_lines`
 (`supabase/migrations/20260815090021_apply_stock_delta_trigger.sql`). It
-computes a signed delta (`input` → `+`, `output` → `-`) and upserts
-`stock_levels` via `insert ... on conflict (warehouse_id, item_id) do
-update`. That `on conflict` upsert is deliberate: it takes an implicit row
-lock on the `(warehouse_id, item_id)` row for the rest of the enclosing
-transaction, so two concurrent writers touching the same item/warehouse
-serialize instead of racing — and if the resulting `quantity_on_hand` would
-go negative, the table's `check` constraint fires inside that same
-statement, rolling back the whole enclosing transaction (including the
-`transaction_lines` insert) atomically. `UPDATE` handling reverses the old
-line's effect against `old.item_id` first, so it nets out correctly even if
-the item itself was changed on the line.
+computes a signed delta (`input` → `+`, `output` → `-`) for each affected
+`(warehouse_id, item_id)` pair and applies it via a separate helper,
+`private.upsert_stock_delta(warehouse_id, item_id, delta)`.
+
+**That helper deliberately does *not* use `insert ... on conflict do
+update`**, despite that being the obvious upsert idiom here. Postgres
+validates a row's `check` constraints against the *proposed `VALUES`*
+during the speculative-insert phase of an upsert, before it has even
+resolved whether a conflict exists and `do update` will be used — so for a
+negative delta (any `output` line), the speculative insert of a negative
+`quantity_on_hand` fails the `>= 0` check immediately, regardless of how
+much existing stock there is to correctly net against. In practice this
+meant *every* output/dispatch line failed unconditionally, not just ones
+that were actually over-drawing stock — caught via `seed.sql` reproducibly
+failing on a single-row output insert against a table already holding a
+sufficient, freshly-verified balance (see git history on this file for the
+debugging trail). Instead, `upsert_stock_delta` tries an `UPDATE` first
+(whose `SET` expression *is* validated against the final computed value,
+with no such gotcha, and which takes a normal row lock so concurrent
+writers to the same pair correctly serialize); if no row exists yet, it
+`INSERT`s one (still correctly rejecting a negative starting value — e.g.
+dispatching an item that was never received into that warehouse); if a
+concurrent transaction wins the race to insert that same first row between
+the `UPDATE` and `INSERT` attempts, it catches the `unique_violation` and
+loops back to `UPDATE`. `apply_stock_delta`'s `UPDATE`-event handling
+reverses the old line's effect against `old.item_id` first (via the same
+helper), so it nets out correctly even if the item itself was changed on
+the line.
 
 ### Fuzzy item matching: `match_item_by_name`
 
@@ -133,6 +151,7 @@ per-line RPC round-trip while parsing a multi-line email.
 090025 parsed_email_drafts_rls
 090026 commit_parsed_draft_fn
 090027 email_parse_log_table
+090028 profiles_add_phone_avatar   (adds profiles.phone, profiles.avatar_url -- self-service, no RLS change)
 ```
 
 Add new schema changes as a new timestamped file — don't edit an applied
@@ -204,6 +223,47 @@ uses (so manual and automated parsing never diverge), and either
 auto-`commit_parsed_draft` when confidence is very high with zero unmatched
 lines, or leave the draft in the same review queue humans already use.
 
+### `r2-presign-avatar` — Cloudflare R2 upload presigning
+
+`supabase/functions/r2-presign-avatar/index.ts`, called by the
+authenticated web/mobile client with `{ contentType, fileExt }` before an
+avatar upload. This is the **only** place R2 credentials are used —
+deliberately not the client — because a presigned-URL flow was chosen over
+having the browser/app hold the R2 secret key directly (which would let
+any user extract it from the bundle and get write/delete access to the
+whole bucket).
+
+1. Validates `contentType`/`fileExt` against an image whitelist (jpeg/png/webp).
+2. Resolves the caller via their JWT (`createUserClient(req).auth.getUser()`,
+   same pattern as `parse-email`).
+3. Builds `key = avatars/${userId}/${uuid}.${ext}`.
+4. Uses the **AWS SDK v3 S3Client** (`npm:@aws-sdk/client-s3` +
+   `npm:@aws-sdk/s3-request-presigner`) pointed at
+   `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com` (`region: "auto"`)
+   to mint a `PutObjectCommand` presigned URL, 5-minute expiry.
+5. Returns `{ uploadUrl, publicUrl, key }`.
+
+The client then does a bare `fetch(uploadUrl, { method: "PUT", body })` —
+see `packages/shared/src/storage/r2.ts`'s `uploadAvatarImage()`, the
+platform-shared utility both apps call.
+
+Needs five env vars **not** auto-injected by the Supabase CLI:
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+`R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL` (see `.env.example`). Local dev:
+`npm run functions:serve` now passes `--env-file .env` for this reason.
+Hosted: `supabase secrets set R2_ACCOUNT_ID=... ...`.
+
+**Manual Cloudflare setup this function assumes already exists** (not
+automated by anything in this repo):
+1. An R2 bucket + a scoped API token (Account → R2 → Manage API Tokens).
+2. Public read access on the bucket (R2's "Public Development URL" or a
+   connected custom domain) — the presigned URL only covers the `PutObject`
+   upload, not public `GET`s at `R2_PUBLIC_BASE_URL`.
+3. A CORS policy on the bucket allowing `PUT`/`Content-Type` from the web
+   app's origin(s) — the browser's direct `fetch(uploadUrl, {method:'PUT'})`
+   is blocked without it. Mobile's RN fetch isn't subject to browser CORS,
+   so this step matters for web only.
+
 ### `_shared/`
 
 `cors.ts` (`handleCors(req)`), `response.ts` (`jsonResponse`,
@@ -225,8 +285,14 @@ header so RLS applies as that user).
   directory outside the monorepo before running `deno check` against it.
 - **Docker Desktop must be running** before `supabase start` / `db:reset`
   will work at all (`npipe:////./pipe/dockerDesktopLinuxEngine` connection
-  errors otherwise on Windows). The 27 migrations have been typechecked via
-  `deno check` on the Edge Functions and read-reviewed, but as of the last
-  scaffolding pass had **not yet been executed end-to-end** against a real
-  Postgres instance — run `npm run db:reset` yourself and watch for errors
-  the first time.
+  errors otherwise on Windows). Without Docker available, `090021`'s
+  original `apply_stock_delta` trigger design was instead debugged and
+  reproduced statement-by-statement directly in Studio's SQL editor against
+  a manually truncated database (see git history on that migration) — that
+  process found and fixed a real bug (see "Stock integrity" above), not a
+  seed-data or ordering issue. The rest of the schema (all 28 migrations)
+  has been typechecked via `deno check` on the Edge Functions and
+  read-reviewed but still has **not been executed end-to-end** as an actual
+  `supabase db reset` run — do that yourself once Docker is available and
+  watch for errors the first time, since manual piecewise Studio testing
+  doesn't exercise migration application order the way `db reset` does.
