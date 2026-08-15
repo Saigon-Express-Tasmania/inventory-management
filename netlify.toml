@@ -1,0 +1,16 @@
+[build]
+  base = "apps/web"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# HashRouter is used on the client, so every route lives after "#" and is
+# served by the same index.html — no SPA rewrite rule is required. This
+# section is left here as documentation; add a redirect only if the web app
+# ever switches to BrowserRouter.
+# [[redirects]]
+#   from = "/*"
+#   to = "/index.html"
+#   status = 200

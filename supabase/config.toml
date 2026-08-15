@@ -1,0 +1,72 @@
+project_id = "inventory-management"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+additional_redirect_urls = ["http://127.0.0.1:5173", "https://127.0.0.1:5173"]
+jwt_expiry = 3600
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+# Social logins. Fill in the client id/secret via `supabase secrets set`
+# (hosted) or environment variables prefixed SUPABASE_AUTH_EXTERNAL_* (local)
+# once you've created OAuth apps with Google/Apple. Left enabled = false
+# until credentials exist so `supabase start` doesn't fail on missing
+# secrets.
+[auth.external.google]
+enabled = false
+client_id = ""
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[auth.external.apple]
+enabled = false
+client_id = ""
+secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+
+# The manual paste-and-parse flow is triggered by a logged-in staff member,
+# so it keeps the default verify_jwt = true. The future inbound webhook is
+# called by an external mail service with no user session, so JWT
+# verification is disabled for that function only.
+[functions.inbound-email-webhook]
+verify_jwt = false
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+deno_version = 2
