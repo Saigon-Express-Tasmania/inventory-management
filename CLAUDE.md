@@ -20,6 +20,9 @@ mobile app, in one npm-workspaces monorepo (`apps/*`, `packages/*`).
 Read the relevant doc **before** working in that part of the tree — each
 covers schema/architecture decisions and the "why", not just the "what":
 
+- **`README.md`** (repo root) — how to run the whole stack in dev, and how
+  to deploy: Supabase (hosted project + migrations + Edge Function
+  secrets), Netlify (web), and EAS builds for iOS/Android (mobile).
 - **`supabase/docs/README.md`** — DB schema, RLS/access-control pattern
   (`is_admin()` / `has_warehouse_access()` + the security-definer
   "trampoline" pattern), the `apply_stock_delta` stock-integrity trigger,
@@ -82,19 +85,29 @@ the gotchas section in `supabase/docs/README.md`).
 
 ## Status
 
-Root config, the full 28-migration schema + seed data, three Edge Functions
-(`parse-email`, `inbound-email-webhook` stub, `r2-presign-avatar`), and
-`packages/shared` exist. Both apps now have a working auth flow
-(config-driven sign-in via `packages/shared/src/config/auth.config.ts`), a
-dashboard shell with an avatar menu, and profile management with
-Cloudflare R2 avatar upload (presigned-URL pattern — see
-`supabase/docs/README.md`'s `r2-presign-avatar` section for why direct
-client-side R2 credentials were deliberately avoided). Migrations have
-been type/logic-reviewed and all Edge Functions typecheck under Deno
-(including the new AWS SDK v3 usage), and both apps typecheck/build clean,
-but nothing has been executed end-to-end against a running Postgres
-instance in this environment (Docker Desktop wasn't running) — run
-`npm run db:reset` yourself and watch for errors on first use, and a real
-R2 bucket/credentials are needed before avatar upload will work (see
-`.env.example`). Warehouse/branch/item/transaction/email-parsing CRUD UI
-for both apps is not yet built.
+Root config, the full 34-migration schema + seed data, six Edge Functions
+(`parse-email`, `inbound-email-webhook` stub, and four R2 presign
+functions — `r2-presign-avatar`/`-item-image`/`-warehouse-image`/
+`-branch-image`), and `packages/shared` exist. Both apps have a working
+auth flow (config-driven sign-in via
+`packages/shared/src/config/auth.config.ts`, plus password reset/change on
+web) and profile management with Cloudflare R2 avatar upload
+(presigned-URL pattern — see `supabase/docs/README.md`'s `r2-presign-avatar`
+section for why direct client-side R2 credentials were deliberately
+avoided). Web additionally has a full inventory dashboard (stock grid with
+add/deduct actions), a transaction history page, and admin-gated CRUD pages
+for products/warehouses/branches, each with its own R2 image upload — see
+`apps/web/docs/README.md` for the page-by-page breakdown. Mobile still has
+only the auth/profile shell (see `apps/mobile/docs/README.md`); its
+warehouse/dispatch screens (Phase 6) are not built.
+
+Migrations have been type/logic-reviewed and all Edge Functions typecheck
+under Deno (including the AWS SDK v3 usage), and both apps typecheck/build
+clean, but nothing in this environment has been executed end-to-end against
+a running Postgres instance or exercised in a browser/simulator (Docker
+Desktop wasn't available) — run `npm run db:reset` yourself and watch for
+errors on first use, and a real R2 bucket/credentials are needed before any
+image upload will work (see `.env.example` and the root `README.md`'s
+deploy section). Email-parsing review UI and a `user_warehouse_access`
+management screen are the main pieces of the original plan still
+unbuilt on web.

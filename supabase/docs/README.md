@@ -37,12 +37,12 @@ it's genuine per-warehouse membership checked by
 | Table | Purpose | Notes |
 |---|---|---|
 | `profiles` | Mirrors `auth.users` | Populated only by `private.handle_new_user()` trigger on `auth.users` insert — never client-inserted. `role` (`admin`/`staff`) is immutable to the owning user (enforced by a trigger) so a staff account can't self-promote. `phone`/`avatar_url` (migration `090028`) are self-service — a user can update their own via the existing `profiles_update_own_or_admin` policy, no RLS change needed. |
-| `warehouses` | Independent stock-holding sites | Global table, admin-mutate / staff-read. |
-| `branches` | Restaurant locations that receive dispatches | Global table, admin-mutate / staff-read. |
+| `warehouses` | Independent stock-holding sites | Global table, admin-mutate / staff-read (`select` gated by `has_warehouse_access`). `image_url` added in `090033` for the Warehouses page. |
+| `branches` | Restaurant locations that receive dispatches | Global table, admin-mutate / **any-authenticated-read** (`branches_select_any_authenticated`, `using (true)` — unlike warehouses there's no per-branch access grant, so every signed-in user can see the branch list). `contact_phone`/`contact_email` (from `090009`) and `image_url` (`090034`) back the Branches page. |
 | `user_warehouse_access` | `(user_id, warehouse_id)` grants | The actual RLS scoping mechanism. Immutable rows — revoke = delete the row. |
-| `items` | Catalog / SKUs | Global (shared across all warehouses). Trigram GIN index on `name` for fuzzy search. |
+| `items` | Catalog / SKUs | Global (shared across all warehouses). Trigram GIN index on `name` for fuzzy search. `unit_cost` (migration `090031`, nullable numeric) and `image_url` (`090032`) back the Products page's cost column and image upload. |
 | `stock_levels` | `(warehouse_id, item_id)` → `quantity_on_hand` | **Maintained table, not a view.** Written only by the `apply_stock_delta` trigger — no direct grants to `authenticated`. `check (quantity_on_hand >= 0)` is the actual negative-stock guard. |
-| `transactions` | Header for both receiving and dispatch | Single table + `transaction_type` enum (`input`/`output`) rather than two tables — `check` constraint requires `branch_id` when `type = 'output'`. `status` is `posted`/`void` (corrections void, they don't delete). `source` is `manual`/`email_parsed`. |
+| `transactions` | Header for both receiving, dispatch, and generic corrections | Single table + `transaction_type` enum (`input`/`output`/`adjustment`, the third value added in `090029`) rather than separate tables. The `transactions_output_requires_branch` check (relaxed in `090030`) still requires `branch_id` only for `type = 'output'` — `adjustment` (e.g. the dashboard's "Deduct stock" action for damage/loss/count corrections) needs no branch. `status` is `posted`/`void` (corrections void, they don't delete). `source` is `manual`/`email_parsed`. |
 | `transaction_lines` | Line items per transaction | `quantity > 0`. No direct `UPDATE` grant — corrections must go through `override_line_quantity()`. |
 | `quantity_override_audit_log` | Append-only correction log | Only ever written by `private.override_line_quantity()`, in the same transaction as the correction — no code path can change a quantity without logging it. |
 | `parsed_email_drafts` / `parsed_email_draft_lines` | Staging area for parsed emails | Parsed data **never** touches `stock_levels` until a human reviews and calls `commit_parsed_draft()`. |
@@ -121,8 +121,8 @@ per-line RPC round-trip while parsing a multi-line email.
 
 ## Migrations
 
-`supabase/migrations/` — 27 files, one concern per file, timestamp-ordered
-`20260815090001` → `090027` so enums/helpers precede their consumers:
+`supabase/migrations/` — 34 files, one concern per file, timestamp-ordered
+`20260815090001` → `090034` so enums/helpers precede their consumers:
 
 ```
 090001 extensions               (pgcrypto, pg_trgm, citext; creates+locks down the `private` schema)
@@ -153,6 +153,12 @@ per-line RPC round-trip while parsing a multi-line email.
 090026 commit_parsed_draft_fn
 090027 email_parse_log_table
 090028 profiles_add_phone_avatar   (adds profiles.phone, profiles.avatar_url -- self-service, no RLS change)
+090029 add_adjustment_transaction_type   (transaction_type enum += 'adjustment'; own migration -- Postgres forbids using a new enum value in the same transaction that adds it)
+090030 transactions_relax_branch_check   (transactions_output_requires_branch: only 'output' requires branch_id now, not 'adjustment')
+090031 items_add_unit_cost         (items.unit_cost numeric(14,2), nullable -- feeds the dashboard's Total Cost column)
+090032 items_add_image_url         (items.image_url text -- Products page image upload)
+090033 warehouses_add_image_url    (warehouses.image_url text -- Warehouses page image upload)
+090034 branches_add_image_url      (branches.image_url text -- Branches page image upload)
 ```
 
 Add new schema changes as a new timestamped file — don't edit an applied
