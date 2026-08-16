@@ -7,6 +7,8 @@ import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import DashboardPage from "@/pages/DashboardPage";
 import TransactionsPage from "@/pages/TransactionsPage";
 import ProductsPage from "@/pages/ProductsPage";
+import WarehousesPage from "@/pages/WarehousesPage";
+import BranchesPage from "@/pages/BranchesPage";
 import ProfilePage from "@/pages/ProfilePage";
 import SettingsPage from "@/pages/SettingsPage";
 
@@ -25,6 +27,8 @@ export default function App() {
               <Route index element={<DashboardPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/products" element={<ProductsPage />} />
+              <Route path="/warehouses" element={<WarehousesPage />} />
+              <Route path="/branches" element={<BranchesPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>

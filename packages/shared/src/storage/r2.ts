@@ -99,3 +99,91 @@ export async function uploadItemImage(
 
   return { publicUrl: data.publicUrl };
 }
+
+export const ALLOWED_WAREHOUSE_IMAGE_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+export type AllowedWarehouseImageContentType = (typeof ALLOWED_WAREHOUSE_IMAGE_CONTENT_TYPES)[number];
+
+export interface UploadWarehouseImageOptions {
+  blob: Blob;
+  contentType: AllowedWarehouseImageContentType;
+  fileExt: string;
+}
+
+/**
+ * Same presigned-PUT flow as uploadAvatarImage/uploadItemImage, targeting
+ * the r2-presign-warehouse-image Edge Function instead (admin-only,
+ * warehouses/ key prefix).
+ */
+export async function uploadWarehouseImage(
+  supabase: SupabaseClient<Database>,
+  { blob, contentType, fileExt }: UploadWarehouseImageOptions,
+): Promise<{ publicUrl: string }> {
+  const { data, error } = await supabase.functions.invoke<PresignResponse>(
+    "r2-presign-warehouse-image",
+    { body: { contentType, fileExt } },
+  );
+
+  if (error || !data) {
+    throw new Error(`Failed to get an R2 upload URL: ${error?.message ?? "no response"}`);
+  }
+
+  const putResponse = await fetch(data.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: blob,
+  });
+
+  if (!putResponse.ok) {
+    throw new Error(`R2 upload failed: ${putResponse.status} ${await putResponse.text()}`);
+  }
+
+  return { publicUrl: data.publicUrl };
+}
+
+export const ALLOWED_BRANCH_IMAGE_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+export type AllowedBranchImageContentType = (typeof ALLOWED_BRANCH_IMAGE_CONTENT_TYPES)[number];
+
+export interface UploadBranchImageOptions {
+  blob: Blob;
+  contentType: AllowedBranchImageContentType;
+  fileExt: string;
+}
+
+/**
+ * Same presigned-PUT flow as uploadAvatarImage/uploadItemImage/
+ * uploadWarehouseImage, targeting the r2-presign-branch-image Edge Function
+ * instead (admin-only, branches/ key prefix).
+ */
+export async function uploadBranchImage(
+  supabase: SupabaseClient<Database>,
+  { blob, contentType, fileExt }: UploadBranchImageOptions,
+): Promise<{ publicUrl: string }> {
+  const { data, error } = await supabase.functions.invoke<PresignResponse>(
+    "r2-presign-branch-image",
+    { body: { contentType, fileExt } },
+  );
+
+  if (error || !data) {
+    throw new Error(`Failed to get an R2 upload URL: ${error?.message ?? "no response"}`);
+  }
+
+  const putResponse = await fetch(data.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: blob,
+  });
+
+  if (!putResponse.ok) {
+    throw new Error(`R2 upload failed: ${putResponse.status} ${await putResponse.text()}`);
+  }
+
+  return { publicUrl: data.publicUrl };
+}

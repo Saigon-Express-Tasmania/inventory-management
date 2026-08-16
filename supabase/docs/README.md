@@ -286,6 +286,26 @@ Same five `R2_*` env vars, same bucket, and the same manual Cloudflare
 prerequisites as `r2-presign-avatar` — nothing new to configure. Client
 side: `packages/shared/src/storage/r2.ts`'s `uploadItemImage()`.
 
+### `r2-presign-warehouse-image` — warehouse image upload presigning
+
+`supabase/functions/r2-presign-warehouse-image/index.ts`, called by the
+Warehouses page before uploading a warehouse image. Same shape as
+`r2-presign-item-image` above: admin-gated via the `is_admin()` RPC
+(matching `warehouses_insert_admin_only`/`warehouses_update_admin_only`),
+same five `R2_*` env vars and Cloudflare prerequisites — the only
+difference is the key, `warehouses/${uuid}.${ext}`. Client side:
+`packages/shared/src/storage/r2.ts`'s `uploadWarehouseImage()`.
+
+### `r2-presign-branch-image` — branch image upload presigning
+
+`supabase/functions/r2-presign-branch-image/index.ts`, called by the
+Branches page before uploading a branch image. Same shape as
+`r2-presign-warehouse-image` above: admin-gated via the `is_admin()` RPC
+(matching `branches_insert_admin_only`/`branches_update_admin_only`), same
+five `R2_*` env vars and Cloudflare prerequisites — the only difference is
+the key, `branches/${uuid}.${ext}`. Client side:
+`packages/shared/src/storage/r2.ts`'s `uploadBranchImage()`.
+
 ### `_shared/`
 
 `cors.ts` (`handleCors(req)`), `response.ts` (`jsonResponse`,

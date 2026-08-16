@@ -28,6 +28,7 @@ export interface Warehouse {
   code: string;
   name: string;
   address: string | null;
+  image_url: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -40,6 +41,7 @@ export interface Branch {
   address: string | null;
   contact_phone: string | null;
   contact_email: string | null;
+  image_url: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

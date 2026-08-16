@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import type { TransactionStatus, TransactionType } from "../domain/enums";
-import type { Item, StockLevel, Warehouse } from "../domain/types";
+import type { Branch, Item, StockLevel, Warehouse } from "../domain/types";
 
 /**
  * Plain async wrappers around items/warehouses/stock_levels/transactions --
@@ -256,4 +256,122 @@ export async function updateItem(
 export async function deleteItem(supabase: SupabaseClient<Database>, id: string): Promise<void> {
   const { error } = await supabase.from("items").delete().eq("id", id);
   if (error) throw error;
+}
+
+/** Paginated warehouse list for the Warehouses page -- separate from
+ * fetchInventoryOverview/fetchFilterOptions, which intentionally fetch the
+ * *entire* warehouse list for the Dashboard table and Transactions filter
+ * dropdowns. */
+export interface WarehousesPage {
+  rows: Warehouse[];
+  totalCount: number;
+}
+
+export async function fetchWarehousesPage(
+  supabase: SupabaseClient<Database>,
+  params: { page: number; perPage: number },
+): Promise<WarehousesPage> {
+  const { data, error, count } = await supabase
+    .from("warehouses")
+    .select("*", { count: "exact" })
+    .order("name")
+    .range((params.page - 1) * params.perPage, params.page * params.perPage - 1);
+
+  if (error) throw error;
+
+  return {
+    rows: data as unknown as Warehouse[],
+    totalCount: count ?? 0,
+  };
+}
+
+export interface WarehouseInput {
+  code: string;
+  name: string;
+  address?: string | null;
+  image_url?: string | null;
+  is_active: boolean;
+}
+
+export async function createWarehouse(
+  supabase: SupabaseClient<Database>,
+  input: WarehouseInput,
+): Promise<Warehouse> {
+  const { data, error } = await supabase.from("warehouses").insert(input as never).select("*").single();
+  if (error) throw error;
+  return data as unknown as Warehouse;
+}
+
+export async function updateWarehouse(
+  supabase: SupabaseClient<Database>,
+  id: string,
+  patch: Partial<WarehouseInput>,
+): Promise<Warehouse> {
+  const { data, error } = await supabase
+    .from("warehouses")
+    .update(patch as never)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as unknown as Warehouse;
+}
+
+/** Paginated branch list for the Branches page -- separate from the
+ * embedded `branch:branches (id, name)` join used by fetchTransactionLines. */
+export interface BranchesPage {
+  rows: Branch[];
+  totalCount: number;
+}
+
+export async function fetchBranchesPage(
+  supabase: SupabaseClient<Database>,
+  params: { page: number; perPage: number },
+): Promise<BranchesPage> {
+  const { data, error, count } = await supabase
+    .from("branches")
+    .select("*", { count: "exact" })
+    .order("name")
+    .range((params.page - 1) * params.perPage, params.page * params.perPage - 1);
+
+  if (error) throw error;
+
+  return {
+    rows: data as unknown as Branch[],
+    totalCount: count ?? 0,
+  };
+}
+
+export interface BranchInput {
+  code: string;
+  name: string;
+  address?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  image_url?: string | null;
+  is_active: boolean;
+}
+
+export async function createBranch(
+  supabase: SupabaseClient<Database>,
+  input: BranchInput,
+): Promise<Branch> {
+  const { data, error } = await supabase.from("branches").insert(input as never).select("*").single();
+  if (error) throw error;
+  return data as unknown as Branch;
+}
+
+export async function updateBranch(
+  supabase: SupabaseClient<Database>,
+  id: string,
+  patch: Partial<BranchInput>,
+): Promise<Branch> {
+  const { data, error } = await supabase
+    .from("branches")
+    .update(patch as never)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as unknown as Branch;
 }

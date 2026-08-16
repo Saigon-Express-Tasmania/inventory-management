@@ -6,6 +6,8 @@ const NAV_LINKS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/transactions", label: "Transactions", end: false },
   { to: "/products", label: "Products", end: false },
+  { to: "/warehouses", label: "Warehouses", end: false },
+  { to: "/branches", label: "Branches", end: false },
   { to: "/profile", label: "Profile", end: false },
   { to: "/settings", label: "Settings", end: false },
 ];
