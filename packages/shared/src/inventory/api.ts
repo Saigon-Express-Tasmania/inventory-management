@@ -185,3 +185,75 @@ export async function fetchTransactionLines(
     totalCount: count ?? 0,
   };
 }
+
+/** Paginated item catalog for the Products page -- separate from
+ * fetchInventoryOverview/fetchFilterOptions, which intentionally fetch the
+ * *entire* catalog for the Dashboard table and Transactions filter
+ * dropdowns; a catalog-management page is the one place that needs to scale
+ * with a large SKU count. */
+export interface ItemsPage {
+  rows: Item[];
+  totalCount: number;
+}
+
+export async function fetchItemsPage(
+  supabase: SupabaseClient<Database>,
+  params: { page: number; perPage: number },
+): Promise<ItemsPage> {
+  const { data, error, count } = await supabase
+    .from("items")
+    .select("*", { count: "exact" })
+    .order("sku")
+    .range((params.page - 1) * params.perPage, params.page * params.perPage - 1);
+
+  if (error) throw error;
+
+  return {
+    rows: data as unknown as Item[],
+    totalCount: count ?? 0,
+  };
+}
+
+export interface ItemInput {
+  sku: string;
+  name: string;
+  description?: string | null;
+  unit: string;
+  category?: string | null;
+  reorder_point: number;
+  reorder_qty: number;
+  unit_cost?: number | null;
+  image_url?: string | null;
+  is_active: boolean;
+}
+
+export async function createItem(supabase: SupabaseClient<Database>, input: ItemInput): Promise<Item> {
+  const { data, error } = await supabase.from("items").insert(input as never).select("*").single();
+  if (error) throw error;
+  return data as unknown as Item;
+}
+
+export async function updateItem(
+  supabase: SupabaseClient<Database>,
+  id: string,
+  patch: Partial<ItemInput>,
+): Promise<Item> {
+  const { data, error } = await supabase
+    .from("items")
+    .update(patch as never)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as unknown as Item;
+}
+
+/** Lets a foreign-key violation propagate (items with transaction history
+ * have no `on delete cascade` from transaction_lines -- see
+ * supabase/migrations/20260815090019_transaction_lines_table.sql) so the
+ * caller can show a specific "mark it inactive instead" message rather than
+ * a raw Postgres error. */
+export async function deleteItem(supabase: SupabaseClient<Database>, id: string): Promise<void> {
+  const { error } = await supabase.from("items").delete().eq("id", id);
+  if (error) throw error;
+}

@@ -267,6 +267,25 @@ automated by anything in this repo):
    is blocked without it. Mobile's RN fetch isn't subject to browser CORS,
    so this step matters for web only.
 
+### `r2-presign-item-image` — product image upload presigning
+
+`supabase/functions/r2-presign-item-image/index.ts`, called by the Products
+page before uploading a product image. Same presigned-URL rationale and
+flow as `r2-presign-avatar` above, with two differences:
+
+1. **Admin-gated.** After resolving the caller via their JWT, it also calls
+   the `is_admin()` RPC and returns 403 if the caller isn't an admin —
+   unlike avatars (everyone manages their own), only admins can create/edit
+   `items` per that table's RLS policies, so presigning enforces the same
+   rule instead of relying on the client to behave.
+2. **Key** is `items/${uuid}.${ext}` rather than `avatars/${userId}/${uuid}.${ext}`
+   — items have no natural per-row "caller's own id" the way a user has
+   `auth.uid()`.
+
+Same five `R2_*` env vars, same bucket, and the same manual Cloudflare
+prerequisites as `r2-presign-avatar` — nothing new to configure. Client
+side: `packages/shared/src/storage/r2.ts`'s `uploadItemImage()`.
+
 ### `_shared/`
 
 `cors.ts` (`handleCors(req)`), `response.ts` (`jsonResponse`,

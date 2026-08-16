@@ -115,15 +115,26 @@ export default function DashboardPage() {
                 <TableRow key={item.id}>
                   <TableCell className="font-mono text-xs text-muted-foreground">{item.sku}</TableCell>
                   <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <Link to={`/transactions?item=${item.id}`} className="font-medium hover:underline">
-                        {item.name}
-                      </Link>
-                      {item.category && (
-                        <Badge variant="outline" className="w-fit">
-                          {item.category}
-                        </Badge>
+                    <div className="flex items-center gap-3">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt=""
+                          className="h-12 w-12 flex-shrink-0 rounded-md border border-border object-cover"
+                        />
+                      ) : (
+                        <div className="h-12 w-12 flex-shrink-0 rounded-md border border-border bg-muted" />
                       )}
+                      <div className="flex flex-col gap-1">
+                        <Link to={`/transactions?item=${item.id}`} className="font-medium hover:underline">
+                          {item.name}
+                        </Link>
+                        {item.category && (
+                          <Badge variant="outline" className="w-fit">
+                            {item.category}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
                   {warehouses.map((warehouse) => {

@@ -62,6 +62,7 @@ export interface Item {
   reorder_point: number;
   reorder_qty: number;
   unit_cost: number | null;
+  image_url: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
