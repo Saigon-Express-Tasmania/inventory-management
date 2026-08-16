@@ -8,6 +8,7 @@ import {
 } from "@inventory/shared";
 import { useAuth } from "@/context/AuthContext";
 import { getSupabase } from "@/lib/supabase/client";
+import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +30,10 @@ export default function ProfilePage() {
 
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
+
+  const [resetSending, setResetSending] = React.useState(false);
+  const [resetSent, setResetSent] = React.useState(false);
+  const [resetError, setResetError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setFullName(profile?.full_name ?? "");
@@ -76,6 +81,23 @@ export default function ProfilePage() {
       setUploadError(err instanceof Error ? err.message : "Avatar upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    if (!user?.email) return;
+    setResetSending(true);
+    setResetError(null);
+    setResetSent(false);
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}#/reset-password`;
+      const { error } = await getSupabase().auth.resetPasswordForEmail(user.email, { redirectTo });
+      if (error) throw error;
+      setResetSent(true);
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : "Failed to send reset email");
+    } finally {
+      setResetSending(false);
     }
   }
 
@@ -134,6 +156,25 @@ export default function ProfilePage() {
             {saved && <span className="text-sm text-muted-foreground">Saved.</span>}
           </CardFooter>
         </form>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Security</CardTitle>
+          <CardDescription>Manage your password.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {resetError && <p className="text-sm text-destructive">{resetError}</p>}
+          <div className="flex items-center gap-3">
+            <ChangePasswordDialog />
+            <Button variant="ghost" size="sm" disabled={resetSending} onClick={handleForgotPassword}>
+              {resetSending ? "Sending..." : "Forgot password?"}
+            </Button>
+          </div>
+          {resetSent && (
+            <p className="text-sm text-muted-foreground">Reset email sent to {user?.email}.</p>
+          )}
+        </CardContent>
       </Card>
     </div>
   );

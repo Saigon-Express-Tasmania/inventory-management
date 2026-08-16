@@ -4,6 +4,7 @@ import { UserMenu } from "@/components/UserMenu";
 
 const NAV_LINKS = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/transactions", label: "Transactions", end: false },
   { to: "/profile", label: "Profile", end: false },
   { to: "/settings", label: "Settings", end: false },
 ];

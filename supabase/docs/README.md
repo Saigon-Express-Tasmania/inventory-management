@@ -11,6 +11,7 @@ that presigns Cloudflare R2 avatar uploads.
 npm run db:start   # supabase start -- requires Docker Desktop running
 npm run db:reset    # applies all migrations + supabase/seed.sql
 npm run types:generate  # regenerates packages/shared/src/database.types.ts
+npm run secrets:deploy  # push R2_* / LLM_* from .env + .env.local to hosted Edge Functions
 ```
 
 `supabase status` (after `db:start`) prints the local URL/keys to copy into
@@ -251,7 +252,9 @@ Needs five env vars **not** auto-injected by the Supabase CLI:
 `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
 `R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL` (see `.env.example`). Local dev:
 `npm run functions:serve` now passes `--env-file .env` for this reason.
-Hosted: `supabase secrets set R2_ACCOUNT_ID=... ...`.
+Hosted: `npm run secrets:deploy` (reads `.env` then `.env.local`; needs
+`npx supabase login` or `SUPABASE_ACCESS_TOKEN` — the project service-role
+key cannot set Management API secrets).
 
 **Manual Cloudflare setup this function assumes already exists** (not
 automated by anything in this repo):

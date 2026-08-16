@@ -50,22 +50,22 @@ insert into public.user_warehouse_access (user_id, warehouse_id, granted_by) val
 on conflict do nothing;
 
 -- Items
-insert into public.items (id, sku, name, unit, category, reorder_point, reorder_qty) values
-  ('c3333333-0000-0000-0000-000000000001', 'SKU-0001', 'Chicken Breast', 'kg', 'Meat', 10, 20),
-  ('c3333333-0000-0000-0000-000000000002', 'SKU-0002', 'Ground Beef', 'kg', 'Meat', 10, 20),
-  ('c3333333-0000-0000-0000-000000000003', 'SKU-0003', 'Salmon Fillet', 'kg', 'Seafood', 5, 10),
-  ('c3333333-0000-0000-0000-000000000004', 'SKU-0004', 'Romaine Lettuce', 'box', 'Produce', 5, 10),
-  ('c3333333-0000-0000-0000-000000000005', 'SKU-0005', 'Roma Tomatoes', 'box', 'Produce', 5, 10),
-  ('c3333333-0000-0000-0000-000000000006', 'SKU-0006', 'Yellow Onions', 'box', 'Produce', 5, 10),
-  ('c3333333-0000-0000-0000-000000000007', 'SKU-0007', 'Russet Potatoes', 'box', 'Produce', 8, 15),
-  ('c3333333-0000-0000-0000-000000000008', 'SKU-0008', 'Mozzarella Cheese', 'kg', 'Dairy', 6, 12),
-  ('c3333333-0000-0000-0000-000000000009', 'SKU-0009', 'Whole Milk', 'L', 'Dairy', 20, 40),
-  ('c3333333-0000-0000-0000-000000000010', 'SKU-0010', 'Unsalted Butter', 'kg', 'Dairy', 5, 10),
-  ('c3333333-0000-0000-0000-000000000011', 'SKU-0011', 'All-Purpose Flour', 'kg', 'Dry Goods', 15, 25),
-  ('c3333333-0000-0000-0000-000000000012', 'SKU-0012', 'Olive Oil', 'L', 'Dry Goods', 8, 15),
-  ('c3333333-0000-0000-0000-000000000013', 'SKU-0013', 'Kosher Salt', 'kg', 'Dry Goods', 5, 10),
-  ('c3333333-0000-0000-0000-000000000014', 'SKU-0014', 'Black Pepper', 'kg', 'Dry Goods', 2, 5),
-  ('c3333333-0000-0000-0000-000000000015', 'SKU-0015', 'Paper Napkins', 'case', 'Supplies', 10, 20)
+insert into public.items (id, sku, name, unit, category, reorder_point, reorder_qty, unit_cost) values
+  ('c3333333-0000-0000-0000-000000000001', 'SKU-0001', 'Chicken Breast', 'kg', 'Meat', 10, 20, 8.50),
+  ('c3333333-0000-0000-0000-000000000002', 'SKU-0002', 'Ground Beef', 'kg', 'Meat', 10, 20, 10.25),
+  ('c3333333-0000-0000-0000-000000000003', 'SKU-0003', 'Salmon Fillet', 'kg', 'Seafood', 5, 10, 18.75),
+  ('c3333333-0000-0000-0000-000000000004', 'SKU-0004', 'Romaine Lettuce', 'box', 'Produce', 5, 10, 12.00),
+  ('c3333333-0000-0000-0000-000000000005', 'SKU-0005', 'Roma Tomatoes', 'box', 'Produce', 5, 10, 14.50),
+  ('c3333333-0000-0000-0000-000000000006', 'SKU-0006', 'Yellow Onions', 'box', 'Produce', 5, 10, 9.00),
+  ('c3333333-0000-0000-0000-000000000007', 'SKU-0007', 'Russet Potatoes', 'box', 'Produce', 8, 15, 11.25),
+  ('c3333333-0000-0000-0000-000000000008', 'SKU-0008', 'Mozzarella Cheese', 'kg', 'Dairy', 6, 12, 7.80),
+  ('c3333333-0000-0000-0000-000000000009', 'SKU-0009', 'Whole Milk', 'L', 'Dairy', 20, 40, 1.60),
+  ('c3333333-0000-0000-0000-000000000010', 'SKU-0010', 'Unsalted Butter', 'kg', 'Dairy', 5, 10, 6.40),
+  ('c3333333-0000-0000-0000-000000000011', 'SKU-0011', 'All-Purpose Flour', 'kg', 'Dry Goods', 15, 25, 1.20),
+  ('c3333333-0000-0000-0000-000000000012', 'SKU-0012', 'Olive Oil', 'L', 'Dry Goods', 8, 15, 9.90),
+  ('c3333333-0000-0000-0000-000000000013', 'SKU-0013', 'Kosher Salt', 'kg', 'Dry Goods', 5, 10, 2.10),
+  ('c3333333-0000-0000-0000-000000000014', 'SKU-0014', 'Black Pepper', 'kg', 'Dry Goods', 2, 5, 22.00),
+  ('c3333333-0000-0000-0000-000000000015', 'SKU-0015', 'Paper Napkins', 'case', 'Supplies', 10, 20, 15.30)
 on conflict (id) do nothing;
 
 -- Sample transactions so stock_levels, the transactions list, and the

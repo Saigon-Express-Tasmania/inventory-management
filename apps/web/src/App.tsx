@@ -3,7 +3,9 @@ import { AuthProvider } from "@/context/AuthContext";
 import { RequireAuth } from "@/components/RequireAuth";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import SignInPage from "@/pages/SignInPage";
+import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import DashboardPage from "@/pages/DashboardPage";
+import TransactionsPage from "@/pages/TransactionsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import SettingsPage from "@/pages/SettingsPage";
 
@@ -16,9 +18,11 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<SignInPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<DashboardLayout />}>
               <Route index element={<DashboardPage />} />
+              <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>

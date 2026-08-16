@@ -1,0 +1,187 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import type { TransactionStatus, TransactionType } from "../domain/enums";
+import type { Item, StockLevel, Warehouse } from "../domain/types";
+
+/**
+ * Plain async wrappers around items/warehouses/stock_levels/transactions --
+ * same shape as profile/api.ts (not React hooks) so both apps/web and
+ * apps/mobile can call these identically.
+ *
+ * stock_levels has no insert/update/delete grant for `authenticated` (see
+ * supabase/migrations/20260815090017_stock_levels_rls.sql) -- it's only
+ * ever written by the apply_stock_delta trigger on transaction_lines. So
+ * the only way to change stock from a client is createStockTransaction(),
+ * never a direct update to stock_levels.
+ */
+export interface InventoryOverview {
+  items: Item[];
+  warehouses: Warehouse[];
+  stockLevels: StockLevel[];
+}
+
+export async function fetchInventoryOverview(
+  supabase: SupabaseClient<Database>,
+): Promise<InventoryOverview> {
+  const [itemsRes, warehousesRes, stockRes] = await Promise.all([
+    supabase.from("items").select("*").eq("is_active", true).order("sku"),
+    supabase.from("warehouses").select("*").eq("is_active", true).order("name"),
+    supabase.from("stock_levels").select("*"),
+  ]);
+
+  if (itemsRes.error) throw itemsRes.error;
+  if (warehousesRes.error) throw warehousesRes.error;
+  if (stockRes.error) throw stockRes.error;
+
+  return {
+    items: itemsRes.data as unknown as Item[],
+    warehouses: warehousesRes.data as unknown as Warehouse[],
+    stockLevels: stockRes.data as unknown as StockLevel[],
+  };
+}
+
+export interface CreateStockTransactionParams {
+  /** 'output' (dispatch-to-branch) is intentionally not offered here -- this
+   * app's dashboard only exposes receiving (input) and generic write-offs/
+   * corrections (adjustment); dispatch is out of scope for this action. */
+  type: "input" | "adjustment";
+  warehouseId: string;
+  itemId: string;
+  quantity: number;
+  unit: string;
+  supplierName?: string;
+  notes?: string;
+}
+
+export async function createStockTransaction(
+  supabase: SupabaseClient<Database>,
+  params: CreateStockTransactionParams,
+): Promise<void> {
+  // `as never`: database.types.ts is still the generated-placeholder stub
+  // (see profile/api.ts for the same pattern) until `npm run types:generate`
+  // runs against a live DB.
+  const { data: transaction, error: transactionError } = await supabase
+    .from("transactions")
+    .insert({
+      type: params.type,
+      warehouse_id: params.warehouseId,
+      supplier_name: params.supplierName ?? null,
+      notes: params.notes ?? null,
+    } as never)
+    .select("id")
+    .single();
+
+  if (transactionError) throw transactionError;
+
+  const transactionId = (transaction as unknown as { id: string }).id;
+
+  const { error: lineError } = await supabase.from("transaction_lines").insert({
+    transaction_id: transactionId,
+    item_id: params.itemId,
+    quantity: params.quantity,
+    unit: params.unit,
+  } as never);
+
+  if (lineError) throw lineError;
+}
+
+/**
+ * Item/warehouse options for the Transactions page's filter dropdowns.
+ * Deliberately not filtered to is_active (unlike fetchInventoryOverview,
+ * which only cares about "what can I act on today") -- a historical
+ * transaction log shouldn't hide filter options for items/warehouses that
+ * have past transactions but were later deactivated.
+ */
+export interface FilterOptions {
+  items: Item[];
+  warehouses: Warehouse[];
+}
+
+export async function fetchFilterOptions(supabase: SupabaseClient<Database>): Promise<FilterOptions> {
+  const [itemsRes, warehousesRes] = await Promise.all([
+    supabase.from("items").select("*").order("sku"),
+    supabase.from("warehouses").select("*").order("name"),
+  ]);
+
+  if (itemsRes.error) throw itemsRes.error;
+  if (warehousesRes.error) throw warehousesRes.error;
+
+  return {
+    items: itemsRes.data as unknown as Item[],
+    warehouses: warehousesRes.data as unknown as Warehouse[],
+  };
+}
+
+/** One row per transaction_line, joined up to its parent transaction, item,
+ * warehouse, and (for output transactions) branch -- the natural row unit
+ * for a page that filters "by item" and "by item + warehouse", since a
+ * single transaction can cover multiple items. */
+export interface TransactionLineRow {
+  id: string;
+  quantity: number;
+  unit: string;
+  item: { id: string; sku: string; name: string };
+  transaction: {
+    id: string;
+    type: TransactionType;
+    status: TransactionStatus;
+    occurred_at: string;
+    notes: string | null;
+    supplier_name: string | null;
+    warehouse: { id: string; name: string };
+    branch: { id: string; name: string } | null;
+  };
+}
+
+export interface FetchTransactionLinesParams {
+  warehouseId?: string;
+  itemId?: string;
+  /** yyyy-mm-dd (inclusive) */
+  dateFrom?: string;
+  /** yyyy-mm-dd (inclusive) */
+  dateTo?: string;
+  /** 1-based */
+  page: number;
+  perPage: number;
+}
+
+export interface TransactionLinesPage {
+  rows: TransactionLineRow[];
+  totalCount: number;
+}
+
+export async function fetchTransactionLines(
+  supabase: SupabaseClient<Database>,
+  params: FetchTransactionLinesParams,
+): Promise<TransactionLinesPage> {
+  // `!inner` on the transaction embed is required for the
+  // `.eq("transaction.warehouse_id", ...)`-style embedded filters below to
+  // actually restrict rows -- a left join can't filter the parent this way.
+  let query = supabase
+    .from("transaction_lines")
+    .select(
+      `id, quantity, unit,
+       item:items ( id, sku, name ),
+       transaction:transactions!inner (
+         id, type, status, occurred_at, notes, supplier_name,
+         warehouse:warehouses ( id, name ),
+         branch:branches ( id, name )
+       )`,
+      { count: "exact" },
+    )
+    .order("occurred_at", { ascending: false, referencedTable: "transaction" })
+    .range((params.page - 1) * params.perPage, params.page * params.perPage - 1);
+
+  if (params.itemId) query = query.eq("item_id", params.itemId);
+  if (params.warehouseId) query = query.eq("transaction.warehouse_id", params.warehouseId);
+  if (params.dateFrom) query = query.gte("transaction.occurred_at", params.dateFrom);
+  if (params.dateTo) query = query.lte("transaction.occurred_at", `${params.dateTo}T23:59:59`);
+
+  const { data, error, count } = await query;
+  if (error) throw error;
+
+  return {
+    rows: data as unknown as TransactionLineRow[],
+    totalCount: count ?? 0,
+  };
+}

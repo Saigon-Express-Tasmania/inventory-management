@@ -42,6 +42,7 @@ npm run db:start           # supabase start
 npm run db:reset           # applies all migrations + supabase/seed.sql
 npm run types:generate     # regenerate packages/shared/src/database.types.ts
 npm run functions:serve    # supabase functions serve (local Edge Functions)
+npm run secrets:deploy     # push Edge Function secrets from .env / .env.local
 
 # Web
 npm run dev:web             # vite dev server, :5173

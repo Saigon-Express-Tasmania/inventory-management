@@ -10,7 +10,7 @@
 //   R2_PUBLIC_BASE_URL
 // Local dev: `supabase functions serve --env-file .env` (see root
 // package.json's functions:serve script) with those vars set in the
-// repo-root .env. Hosted: `supabase secrets set R2_ACCOUNT_ID=... ...`.
+// repo-root .env. Hosted: `npm run secrets:deploy`.
 
 import { S3Client, PutObjectCommand } from "npm:@aws-sdk/client-s3@3.637.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.637.0";

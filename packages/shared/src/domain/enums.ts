@@ -6,7 +6,7 @@
 export const APP_ROLES = ["admin", "staff"] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
-export const TRANSACTION_TYPES = ["input", "output"] as const;
+export const TRANSACTION_TYPES = ["input", "output", "adjustment"] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
 export const TRANSACTION_STATUSES = ["posted", "void"] as const;

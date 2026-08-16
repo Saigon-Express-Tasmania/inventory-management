@@ -61,6 +61,7 @@ export interface Item {
   category: string | null;
   reorder_point: number;
   reorder_qty: number;
+  unit_cost: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
