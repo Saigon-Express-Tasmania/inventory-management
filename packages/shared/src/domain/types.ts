@@ -101,6 +101,11 @@ export interface TransactionLine {
   item_id: string;
   quantity: number;
   unit: string;
+  /** Per-line receiving price, only populated by the XLSX import path. */
+  unit_price: number | null;
+  line_total: number | null;
+  /** Set only by the XLSX import path; see 20260815090037_transaction_lines_import_fields.sql. */
+  import_row_hash: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { fetchInventoryOverview, type Item, type Warehouse } from "@inventory/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { ImportWizard } from "@/components/import/ImportWizard";
 import { StockActionDialog } from "@/components/StockActionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,16 @@ export default function DashboardPage() {
     loadInventory();
   }, [loadInventory]);
 
+  const importInputRef = React.useRef<HTMLInputElement>(null);
+  const [importFile, setImportFile] = React.useState<File | null>(null);
+
+  const handleImportFile = React.useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setImportFile(file);
+  }, []);
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -72,6 +83,16 @@ export default function DashboardPage() {
         <Button variant="outline" size="sm">
           Export
         </Button>
+        <Button variant="outline" size="sm" onClick={() => importInputRef.current?.click()}>
+          Import
+        </Button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          className="hidden"
+          onChange={handleImportFile}
+        />
         <Button variant="outline" size="sm" onClick={loadInventory}>
           Refresh
         </Button>
@@ -175,6 +196,14 @@ export default function DashboardPage() {
           </TableBody>
         </Table>
       )}
+
+      <ImportWizard
+        file={importFile}
+        items={items}
+        warehouses={warehouses}
+        onOpenChange={(open) => !open && setImportFile(null)}
+        onSuccess={loadInventory}
+      />
     </div>
   );
 }

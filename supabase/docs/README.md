@@ -121,8 +121,8 @@ per-line RPC round-trip while parsing a multi-line email.
 
 ## Migrations
 
-`supabase/migrations/` — 34 files, one concern per file, timestamp-ordered
-`20260815090001` → `090034` so enums/helpers precede their consumers:
+`supabase/migrations/` — 37 files, one concern per file, timestamp-ordered
+`20260815090001` → `090037` so enums/helpers precede their consumers:
 
 ```
 090001 extensions               (pgcrypto, pg_trgm, citext; creates+locks down the `private` schema)
@@ -159,6 +159,9 @@ per-line RPC round-trip while parsing a multi-line email.
 090032 items_add_image_url         (items.image_url text -- Products page image upload)
 090033 warehouses_add_image_url    (warehouses.image_url text -- Warehouses page image upload)
 090034 branches_add_image_url      (branches.image_url text -- Branches page image upload)
+090035 transactions_delete_policy   (DELETE policy+grant on transactions/transaction_lines for warehouse-access users, not just admins; relaxes two FKs off transactions to on delete cascade/set null so the delete doesn't get blocked)
+090036 drop_data_check_constraints  (drops every remaining data-validity CHECK constraint -- stock_levels/transaction_lines/transactions/parsed_email_drafts -- so a legitimate delete/adjustment can't be rejected by a stale invariant; RLS `with check` clauses are untouched)
+090037 transaction_lines_import_fields   (transaction_lines.unit_price/line_total/import_row_hash, nullable, + a partial unique index on import_row_hash -- backs the Dashboard's XLSX stock-input importer: per-line receiving price and the duplicate-import hash check)
 ```
 
 Add new schema changes as a new timestamped file — don't edit an applied

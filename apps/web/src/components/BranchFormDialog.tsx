@@ -10,14 +10,14 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -143,17 +143,17 @@ export function BranchFormDialog({ mode, branch, trigger, onSuccess }: BranchFor
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-lg">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>{mode === "create" ? "Add branch" : "Edit branch"}</DialogTitle>
-            <DialogDescription>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetContent>
+        <form onSubmit={handleSubmit} className="flex h-full min-h-0 flex-col">
+          <SheetHeader>
+            <SheetTitle>{mode === "create" ? "Add branch" : "Edit branch"}</SheetTitle>
+            <SheetDescription>
               {mode === "create" ? "Add a new branch location." : `${branch?.code} — ${branch?.name}`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 pr-1">
             {error && <p className="text-sm text-destructive">{error}</p>}
 
             <div className="flex items-center gap-4">
@@ -180,7 +180,7 @@ export function BranchFormDialog({ mode, branch, trigger, onSuccess }: BranchFor
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="code">Code</Label>
                 <Input
@@ -214,7 +214,7 @@ export function BranchFormDialog({ mode, branch, trigger, onSuccess }: BranchFor
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="contact_phone">Contact phone</Label>
                 <Input
@@ -246,13 +246,13 @@ export function BranchFormDialog({ mode, branch, trigger, onSuccess }: BranchFor
               <Label htmlFor="is-active">Active</Label>
             </div>
           </div>
-          <DialogFooter>
+          <SheetFooter>
             <Button type="submit" disabled={submitting || uploading}>
               {submitting ? "Saving..." : "Save"}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

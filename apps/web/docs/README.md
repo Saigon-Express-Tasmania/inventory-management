@@ -97,6 +97,33 @@ quantity` summed across warehouses, from migration `090031`), and per-row
 **Add stock** / **Deduct stock** actions (`StockActionDialog`, below).
 Filters/Export buttons are present but not wired up yet.
 
+**Import** button → `src/components/import/ImportWizard.tsx` — an XLSX
+stock-input importer, driven by a small state machine
+(`mapping → warehouse → duplicates? → progress`) over four dialogs in
+`src/components/import/`. `src/lib/import/` holds the pure logic:
+`parseWorkbook.ts` skips leading blank rows/columns to find the real header
+row (`XLSX.read(..., { cellDates: true })` + `sheet_to_json(sheet, {header:
+1, defval: null, blankrows: false})`), `columnMapping.ts` guesses which
+column is `SUPPLIER`/`DATE`/`TIME`/`PRODUCT_NAME`/`QTY`/`PRICE`/`TOTAL` from
+header text or a data-sniffed fallback (user confirms/overrides in
+`ColumnMappingDialog`), `resolveRows.ts` + `dateTime.ts` coerce and combine
+each row, and `rowHash.ts` hashes each row's input data (`crypto.subtle`,
+SHA-256) for the duplicate pre-check (`findExistingImportRowHashes`,
+against `transaction_lines.import_row_hash` — migration `090037`). Rows
+sharing the same (supplier, date, time) are grouped into one multi-line
+`transactions` row, and every group in the file is written via
+`createImportTransactionsBatch` in chunks of 200 (two bulk
+insert-and-`.select("id")` requests per chunk — one for the `transactions`
+rows, one for all their `transaction_lines` once ids come back — instead of
+two requests per group) rather than one transaction per spreadsheet row. A
+product name with no case-insensitive match in the loaded catalog gets a
+new `items` row, batch-created up front via `createImportItemsBatch`
+(admin-only per RLS) with a generated `IMP-<slug>` SKU and a placeholder
+`unit` — the sheet has no unit column. Rows with a usable price also feed a
+quantity-weighted average per item that's written back onto `items.unit_cost`
+via `updateItemsUnitCostBatch` once the import finishes, so the Dashboard's
+Unit Cost/Total Cost columns populate for stock brought in this way.
+
 **`src/components/StockActionDialog.tsx`** — one dialog component for both
 directions (`mode: "add" | "deduct"`): warehouse picker, quantity, a
 required free-text reason, and (add-only) an optional supplier name. Calls
